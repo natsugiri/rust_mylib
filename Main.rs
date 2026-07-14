@@ -15,25 +15,56 @@ mod input {
 	read_line().split_whitespace().map(|t| t.parse().ok().unwrap()).collect()
     }
 
-    pub fn read2<T: FromStr, U: FromStr>() -> (T, U) {
-	let line = read_line();
-	let mut a = line.split_ascii_whitespace();
-	(a.next().unwrap().parse().ok().unwrap(),
-	a.next().unwrap().parse().ok().unwrap())
+    pub trait ReadableTuple {
+	fn read_from_tokens<'a, I>(tokens: &mut I) -> Self where I: Iterator<Item = &'a str>;
     }
 
-    pub fn read3<T: FromStr, U: FromStr, V: FromStr>() -> (T, U, V) {
+    macro_rules! impl_readable_tuple {
+	( $($ty:ident),+ ) => {
+	    impl<$($ty: FromStr),+> ReadableTuple for ($($ty,)+) {
+		fn read_from_tokens<'a, I>(tokens: &mut I) -> Self where I: Iterator<Item = &'a str>,
+		{
+		    ($(tokens.next().unwrap().parse::<$ty>().ok().unwrap(),)+)
+		}
+	    }
+	};
+    }
+
+    impl_readable_tuple!(A, B);
+    impl_readable_tuple!(A, B, C);
+    impl_readable_tuple!(A, B, C, D);
+    impl_readable_tuple!(A, B, C, D, E);
+    impl_readable_tuple!(A, B, C, D, E, F);
+
+    pub fn read_tuple<T: ReadableTuple>() -> T {
 	let line = read_line();
-	let mut a = line.split_ascii_whitespace();
-	(a.next().unwrap().parse().ok().unwrap(),
-	a.next().unwrap().parse().ok().unwrap(),
-	a.next().unwrap().parse().ok().unwrap())
+	let mut tokens = line.split_whitespace();
+	T::read_from_tokens(&mut tokens)
+    }
+
+    #[derive(Debug, Copy, Clone)]
+    pub struct Usize1(pub usize);
+
+    impl FromStr for Usize1 {
+	type Err = std::num::ParseIntError;
+	fn from_str(s: &str) -> Result<Self, Self::Err> {
+	    let val = s.parse::<usize>()?;
+	    Ok(Usize1(val - 1))
+	}
+    }
+
+    pub fn read_chars() -> Vec<char> {
+	read_line().chars().collect()
+    }
+
+    pub fn read_bytes() -> Vec<u8> {
+	read_line().into_bytes()
     }
 }
 use input::*;
 
 fn main() {
-    let n = read::<usize>();
+    let n: usize = read();
 
     println!("{}", n);
 }
