@@ -19,8 +19,8 @@ mod mod_int {
 	const ONE : Self = ModInt::<M>::ONE;
 
         fn inv(&self) -> Self {
-            self.pow(M - 2)
-        }
+	    self.inv()
+	}
     }
 
     impl<const M: u64> ModInt<M> {
@@ -54,6 +54,10 @@ mod mod_int {
             }
             r
         }
+
+	pub fn inv(&self) -> Self {
+	    self.pow(M - 2)
+	}
     }
 
     impl<const M: u64> Add for ModInt<M> {
