@@ -28,4 +28,28 @@ mod fenwick {
 	    self.prefix_sum(r) - self.prefix_sum(l)
 	}
     }
+
+    impl<T> Fenwick<T> where T: Default + Copy + AddAssign + std::ops::Add<Output=T> + std::cmp::PartialOrd {
+	pub fn nth(&self, n: T) -> Option<usize> {
+	    // assert!(self.sum(i, i+1) >= 0);
+	    let mut sh = 1;
+	    while sh < self.d.len() {
+		sh += sh;
+	    }
+	    let mut prefix = T::default();
+	    let mut i = 0;
+	    while sh > 0 {
+		if i + sh <= self.d.len() && prefix + self.d[i + sh - 1] <= n {
+		    prefix += self.d[i + sh - 1];
+		    i += sh;
+		}
+		sh /= 2;
+	    }
+	    if i == self.d.len() {
+		None
+	    } else {
+		Some(i)
+	    }
+	}
+    }
 }
