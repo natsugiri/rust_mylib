@@ -14,11 +14,11 @@ mod segtree {
     }
 
     impl <Seg, Lazy, Join, Raise, Compose>SegTreeLazy<Seg, Lazy, Join, Raise, Compose>
-	where Seg: Clone,
-	      Lazy: Clone,
-	      Join: Fn(&Seg, &Seg) -> Seg,
-	      Raise: Fn(&Seg, &Lazy) -> Seg,
-	      Compose: Fn(&Lazy, &Lazy) -> Lazy,
+    where Seg: Clone,
+	  Lazy: Clone,
+	  Join: Fn(&Seg, &Seg) -> Seg,
+	  Raise: Fn(&Seg, &Lazy) -> Seg,
+	  Compose: Fn(&Lazy, &Lazy) -> Lazy
     {
 	pub fn new(n: usize, default_seg: Seg, default_lazy: Lazy, join: Join, raise: Raise, compose: Compose) -> Self {
 	    let m = Self::ceil_power_2(n);
@@ -166,6 +166,163 @@ mod segtree {
 		    Excluded(&r) => r,
 		    Unbounded => self.seg.len() / 2,
 		})
+	}
+    }
+}
+
+mod segtree {
+    #[derive(Clone)]
+    struct SegTree<S, E, Op> {
+	n: usize,
+	a: Vec<S>,
+	e: E,
+	op: Op,
+    }
+    impl<S, E, Op> SegTree<S, E, Op> where S: Clone, E: Fn() -> S, Op: Fn(&S, &S) -> S {
+	fn new(n: usize, e: E, op: Op) -> Self {
+	    Self { n, a: vec![e(); 2 * n], e, op }
+	}
+
+	fn from_vec(x: Vec<S>, e: E, op: Op) -> Self {
+	    let n = x.len();
+	    let mut a = vec![e(); n];
+	    a.extend(x);
+	    for i in (1..n).rev() {
+		a[i] = op(&a[i * 2], &a[i * 2 + 1]);
+	    }
+	    Self { n, a, e, op }
+	}
+
+	fn from_func(n: usize, e: E, op: Op, f: impl Fn(usize) -> S) -> Self {
+	    let mut a = vec![e(); 2 * n];
+	    for i in 0..n {
+		a[i + n] = f(i);
+	    }
+	    for i in (1..n).rev() {
+		a[i] = op(&a[i * 2], &a[i * 2 + 1]);
+	    }
+	    Self { n, a, e, op }
+	}
+
+	fn get(&self, i: usize) -> &S {
+	    assert!(i < self.n);
+	    &self.a[i + self.n]
+	}
+
+	fn modify(&mut self, i: usize, x: S) {
+	    assert!(i < self.n);
+	    let mut i = i + self.n;
+	    self.a[i] = x;
+	    while i > 1 {
+		i /= 2;
+		self.a[i] = (self.op)(&self.a[i * 2], &self.a[i * 2 + 1]);
+	    }
+	}
+
+	fn sum(&self, l: usize, r: usize) -> S {
+	    assert!(l <= r && r <= self.n);
+	    let mut l = l + self.n;
+	    let mut r = r + self.n;
+	    let mut left_sum = (self.e)();
+	    let mut right_sum = (self.e)();
+	    while l < r {
+		if l % 2 == 1 {
+		    left_sum = (self.op)(&left_sum, &self.a[l]);
+		    l += 1;
+		}
+		if r % 2 == 1 {
+		    r -= 1;
+		    right_sum = (self.op)(&self.a[r], &right_sum);
+		}
+		l /= 2;
+		r /= 2;
+	    }
+	    (self.op)(&left_sum, &right_sum)
+	}
+
+	/// cond(e) == true を要求する。cond には単調性を要求する
+	/// cond(sum(l, r)) == true を満たす最大の r を返す
+	fn max_right(&self, l: usize, cond: impl Fn(&S) -> bool) -> usize {
+	    assert!(l <= self.n);
+	    let mut l_tree = [0; 32];
+	    let mut r_tree = [0; 32];
+	    let (mut l_len, mut r_len) = (0, 0);
+	    let (mut l, mut r) = (l + self.n, self.n * 2);
+	    while l < r {
+		if l % 2 == 1 {
+		    l_tree[l_len] = l;
+		    l_len += 1;
+		    l += 1;
+		}
+		if r % 2 == 1 {
+		    r -= 1;
+		    r_tree[r_len] = r;
+		    r_len += 1;
+		}
+		l /= 2;
+		r /= 2;
+	    }
+	    let mut prefix = (self.e)();
+	    for &(mut k) in l_tree[0..l_len].iter().chain(r_tree[0..r_len].iter().rev()) {
+		let tmp = (self.op)(&prefix, &self.a[k]);
+		if cond(&tmp) {
+		    prefix = tmp;
+		    continue;
+		}
+		while k < self.n {
+		    k *= 2;
+		    let tmp = (self.op)(&prefix, &self.a[k]);
+		    if cond(&tmp) {
+			prefix = tmp;
+			k += 1;
+		    }
+		}
+		return k - self.n;
+	    }
+	    self.n
+	}
+
+	/// cond(e) == true を要求する。cond には単調性を要求する
+	/// cond(sum(l, r)) == true を満たす最小の l を返す
+	fn min_left(&self, r: usize, cond: impl Fn(&S) -> bool) -> usize {
+	    assert!(r <= self.n);
+	    let mut l_tree = [0; 32];
+	    let mut r_tree = [0; 32];
+	    let (mut l_len, mut r_len) = (0, 0);
+	    let (mut l, mut r) = (self.n, r + self.n);
+	    while l < r {
+		if l % 2 == 1 {
+		    l_tree[l_len] = l;
+		    l_len += 1;
+		    l += 1;
+		}
+		if r % 2 == 1 {
+		    r -= 1;
+		    r_tree[r_len] = r;
+		    r_len += 1;
+		}
+		l /= 2;
+		r /= 2;
+	    }
+	    let mut suffix = (self.e)();
+	    for &(mut k) in r_tree[0..r_len].iter().chain(l_tree[0..l_len].iter().rev()) {
+		let tmp = (self.op)(&self.a[k], &suffix);
+		if cond(&tmp) {
+		    suffix = tmp;
+		    continue;
+		}
+		while k < self.n {
+		    k *= 2;
+		    let tmp = (self.op)(&self.a[k + 1], &suffix);
+		    if cond(&tmp) {
+			suffix = tmp;
+		    } else {
+			k += 1;
+		    }
+		}
+		return 1 + k - self.n;
+	    }
+	    0
 	}
     }
 }
